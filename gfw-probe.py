@@ -223,7 +223,7 @@ def main():
     parser.add_argument("--console-url", required=True, help="控制台 URL (如 https://gcpnode.vercel.app)")
     parser.add_argument("--probe-key", required=True, help="上报密钥 (与控制台一致)")
     parser.add_argument("--node-id", required=True, help="节点标识 (如 gcp1)")
-    parser.add_argument("--interval", type=int, default=300, help="检测间隔秒数 (默认 300)")
+    parser.add_argument("--interval", type=int, default=60, help="检测间隔秒数 (默认 60)")
     parser.add_argument("--timeout", type=float, default=3, help="TCP 超时秒数 (默认 3)")
     args = parser.parse_args()
 
