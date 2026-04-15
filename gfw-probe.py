@@ -251,12 +251,11 @@ def main():
         total = sum(1 for c in results for i in results[c])
         logger.info(f"检测完成: {open_count}/{total} 通 ({elapsed}s)")
 
-        # 定期刷新 IP（可能换过 IP）
-        if round_num % 12 == 1:  # 每小时刷新一次
-            new_ip = get_public_ip()
-            if new_ip and new_ip != ip:
-                logger.info(f"IP 变更: {ip} → {new_ip}")
-                ip = new_ip
+        # 每轮刷新 IP（换IP后必须及时感知）
+        new_ip = get_public_ip()
+        if new_ip and new_ip != ip:
+            logger.info(f"IP 变更: {ip} → {new_ip}")
+            ip = new_ip
 
         # 上报
         success, action_data = report_to_console(args.console_url, args.probe_key, args.node_id, ip, results)
