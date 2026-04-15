@@ -157,7 +157,7 @@ def run_all_tests(timeout=3):
 # ===== 上报 =====
 
 def report_to_console(console_url, probe_key, node_id, ip, results):
-    """将检测结果上报至控制台"""
+    """将检测结果上报至控制台，返回 (success, action_data)"""
     # 统计
     total = open_count = timeout_count = 0
     for code in results:
@@ -188,14 +188,23 @@ def report_to_console(console_url, probe_key, node_id, ip, results):
     for attempt in range(3):
         try:
             req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=30) as resp:
                 resp_data = json.loads(resp.read().decode("utf-8"))
                 if resp_data.get("success"):
-                    logger.info(f"✓ 上报成功: {open_count}/{total} 通")
-                    return True
+                    action = resp_data.get("action")
+                    if action == "rotated":
+                        logger.info(f"✓ 上报成功: {open_count}/{total} 通 — IP 被墙，控制台已自动换IP")
+                        logger.info(f"  旧IP: {resp_data.get('old_ip')} → 新IP: {resp_data.get('new_ip')}")
+                        return True, resp_data
+                    elif action == "rotate_failed":
+                        logger.warning(f"✓ 上报成功: {open_count}/{total} 通 — 自动换IP失败: {resp_data.get('error')}")
+                        return True, resp_data
+                    else:
+                        logger.info(f"✓ 上报成功: {open_count}/{total} 通")
+                        return True, None
                 else:
                     logger.warning(f"上报返回错误: {resp_data}")
-                    return False
+                    return False, None
         except Exception as e:
             if attempt < 2:
                 delay = 2 ** (attempt + 1)
@@ -203,8 +212,8 @@ def report_to_console(console_url, probe_key, node_id, ip, results):
                 time.sleep(delay)
             else:
                 logger.error(f"上报失败（已重试 3 次）: {e}")
-                return False
-    return False
+                return False, None
+    return False, None
 
 
 # ===== 主循环 =====
@@ -250,7 +259,27 @@ def main():
                 ip = new_ip
 
         # 上报
-        report_to_console(args.console_url, args.probe_key, args.node_id, ip, results)
+        success, action_data = report_to_console(args.console_url, args.probe_key, args.node_id, ip, results)
+
+        # 处理自动换IP响应
+        if action_data and action_data.get("action") == "rotated":
+            logger.info("等待 30 秒让新 IP 生效...")
+            for _ in range(30):
+                if not running:
+                    break
+                time.sleep(1)
+            if running:
+                new_ip = get_public_ip()
+                if new_ip:
+                    logger.info(f"新 IP 确认: {new_ip}")
+                    ip = new_ip
+                # 立即重新检测新 IP
+                logger.info("--- 换IP后立即重新检测 ---")
+                results2 = run_all_tests(timeout=args.timeout)
+                open2 = sum(1 for c in results2 for i in results2[c] if results2[c][i][0] == 1)
+                total2 = sum(1 for c in results2 for i in results2[c])
+                logger.info(f"重新检测: {open2}/{total2} 通")
+                report_to_console(args.console_url, args.probe_key, args.node_id, ip, results2)
 
         # 等待下一轮
         for _ in range(args.interval):
