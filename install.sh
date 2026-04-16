@@ -32,7 +32,7 @@ if [ -z "$CF_TOKEN" ] || [ -z "$CF_DOMAIN" ]; then
     echo "参数:"
     echo "  --token     Cloudflare API Token (必需)"
     echo "  --domain    要解析的域名 (必需)"
-    echo "  --comment   DNS 记录标识 (默认用 hostname)"
+    echo "  --comment   DNS 记录标识 (可选, 不传则为普通DDNS模式)"
     echo "  --interval  检测间隔秒数 (默认 10)"
     exit 1
 fi
@@ -102,7 +102,7 @@ echo ""
 echo "===== CF-DDNS 安装完成 ====="
 echo ""
 echo "  域名:   $CF_DOMAIN"
-echo "  标识:   ${CF_COMMENT:-$(hostname)}"
+echo "  标识:   ${CF_COMMENT:-(无, 普通DDNS模式)}"
 echo "  间隔:   ${CF_INTERVAL}s"
 echo ""
 echo "常用命令:"

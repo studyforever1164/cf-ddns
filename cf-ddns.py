@@ -148,12 +148,10 @@ def get_zone_id(token, domain):
 
 
 def find_my_record(token, zone_id, domain, comment):
-    """查找属于本机的 DNS 记录（通过 comment 匹配）"""
-    # Cloudflare API 支持 comment.exact 过滤
-    url = (
-        f"{CF_API_BASE}/zones/{zone_id}/dns_records"
-        f"?type=A&name={domain}&comment.exact={urllib.request.quote(comment)}"
-    )
+    """查找属于本机的 DNS 记录（有 comment 按 comment 匹配，无 comment 按域名匹配）"""
+    url = f"{CF_API_BASE}/zones/{zone_id}/dns_records?type=A&name={domain}"
+    if comment:
+        url += f"&comment.exact={urllib.request.quote(comment)}"
     result = http_request(url, headers=cf_headers(token))
     if result and result.get("success") and result.get("result"):
         return result["result"][0]
@@ -169,12 +167,13 @@ def create_record(token, zone_id, domain, ip, comment):
         "content": ip,
         "ttl": 60,
         "proxied": False,
-        "comment": comment,
     }
+    if comment:
+        data["comment"] = comment
     result = http_request(url, method="POST", data=data, headers=cf_headers(token))
     if result and result.get("success"):
         record_id = result["result"]["id"]
-        logger.info(f"✓ 创建记录成功: {domain} → {ip} (comment={comment}, id={record_id})")
+        logger.info(f"✓ 创建记录成功: {domain} → {ip} (comment={comment or '无'}, id={record_id})")
         return record_id
     logger.error(f"✗ 创建记录失败: {result}")
     return None
@@ -189,11 +188,12 @@ def update_record(token, zone_id, record_id, domain, ip, comment):
         "content": ip,
         "ttl": 60,
         "proxied": False,
-        "comment": comment,
     }
+    if comment:
+        data["comment"] = comment
     result = http_request(url, method="PUT", data=data, headers=cf_headers(token))
     if result and result.get("success"):
-        logger.info(f"✓ 更新记录成功: {domain} → {ip} (comment={comment})")
+        logger.info(f"✓ 更新记录成功: {domain} → {ip} (comment={comment or '无'})")
         return True
     logger.error(f"✗ 更新记录失败: {result}")
     return False
@@ -215,7 +215,7 @@ def run_ddns(token, domain, comment, interval):
     """DDNS 主循环"""
     logger.info(f"CF-DDNS v{__version__} 启动")
     logger.info(f"  域名: {domain}")
-    logger.info(f"  标识: {comment}")
+    logger.info(f"  标识: {comment or '(无, 普通DDNS模式)'}")
     logger.info(f"  间隔: {interval}s")
 
     # 自动获取 Zone ID
@@ -299,12 +299,10 @@ def main():
 
     args = parser.parse_args()
 
-    comment = args.comment or socket.gethostname()
-
     run_ddns(
         token=args.token,
         domain=args.domain,
-        comment=comment,
+        comment=args.comment or "",
         interval=args.interval,
     )
 
