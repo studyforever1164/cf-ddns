@@ -14,6 +14,7 @@ CF_TOKEN=""
 CF_DOMAIN=""
 CF_COMMENT=""
 CF_INTERVAL="10"
+CF_STACK="auto"
 
 # 解析参数
 while [[ $# -gt 0 ]]; do
@@ -22,20 +23,27 @@ while [[ $# -gt 0 ]]; do
         --domain)   CF_DOMAIN="$2"; shift 2 ;;
         --comment)  CF_COMMENT="$2"; shift 2 ;;
         --interval) CF_INTERVAL="$2"; shift 2 ;;
+        --stack)    CF_STACK="$2"; shift 2 ;;
         *) echo "未知参数: $1"; exit 1 ;;
     esac
 done
 
 if [ -z "$CF_TOKEN" ] || [ -z "$CF_DOMAIN" ]; then
-    echo "用法: bash install-cf-ddns.sh --token <TOKEN> --domain <DOMAIN> [--comment <ID>]"
+    echo "用法: bash install-cf-ddns.sh --token <TOKEN> --domain <DOMAIN> [--comment <ID>] [--stack auto|v4|v6|dual]"
     echo ""
     echo "参数:"
     echo "  --token     Cloudflare API Token (必需)"
     echo "  --domain    要解析的域名 (必需)"
     echo "  --comment   DNS 记录标识 (可选, 不传则为普通DDNS模式)"
     echo "  --interval  检测间隔秒数 (默认 10)"
+    echo "  --stack     解析栈 auto|v4|v6|dual (默认 auto)"
     exit 1
 fi
+
+case "$CF_STACK" in
+    auto|v4|v6|dual) ;;
+    *) echo "错误: --stack 只能是 auto|v4|v6|dual"; exit 1 ;;
+esac
 
 echo "===== CF-DDNS 安装开始 ====="
 
@@ -81,7 +89,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 ${INSTALL_DIR}/cf-ddns.py --token '${CF_TOKEN}' --domain '${CF_DOMAIN}' ${COMMENT_ARG} --interval ${CF_INTERVAL}
+ExecStart=/usr/bin/python3 ${INSTALL_DIR}/cf-ddns.py --token '${CF_TOKEN}' --domain '${CF_DOMAIN}' ${COMMENT_ARG} --stack ${CF_STACK} --interval ${CF_INTERVAL}
 Restart=always
 RestartSec=5
 StandardOutput=journal
@@ -103,6 +111,7 @@ echo "===== CF-DDNS 安装完成 ====="
 echo ""
 echo "  域名:   $CF_DOMAIN"
 echo "  标识:   ${CF_COMMENT:-(无, 普通DDNS模式)}"
+echo "  栈:     ${CF_STACK}"
 echo "  间隔:   ${CF_INTERVAL}s"
 echo ""
 echo "常用命令:"
