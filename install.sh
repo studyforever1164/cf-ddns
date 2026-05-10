@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================
 #  CF-DDNS 安装脚本
-#  用法: bash install-cf-ddns.sh --token <TOKEN> --domain <DOMAIN> [--comment <ID>] [--interval 10]
+#  用法: bash install-cf-ddns.sh --token <TOKEN> --domain <DOMAIN> [--domain <DOMAIN>] [--comment <ID>] [--ip <IP>] [--interval 10]
 # ============================================================
 set -e
 
@@ -11,30 +11,47 @@ SERVICE_NAME="cf-ddns"
 
 # 默认参数
 CF_TOKEN=""
-CF_DOMAIN=""
+CF_DOMAINS=""
 CF_COMMENT=""
 CF_INTERVAL="10"
 CF_STACK="auto"
+CF_IPS=""
 
 # 解析参数
 while [[ $# -gt 0 ]]; do
     case $1 in
         --token)    CF_TOKEN="$2"; shift 2 ;;
-        --domain)   CF_DOMAIN="$2"; shift 2 ;;
+        --domain|--domains)
+            if [ -n "$CF_DOMAINS" ]; then
+                CF_DOMAINS="${CF_DOMAINS},$2"
+            else
+                CF_DOMAINS="$2"
+            fi
+            shift 2
+            ;;
         --comment)  CF_COMMENT="$2"; shift 2 ;;
+        --ip|--ips)
+            if [ -n "$CF_IPS" ]; then
+                CF_IPS="${CF_IPS},$2"
+            else
+                CF_IPS="$2"
+            fi
+            shift 2
+            ;;
         --interval) CF_INTERVAL="$2"; shift 2 ;;
         --stack)    CF_STACK="$2"; shift 2 ;;
         *) echo "未知参数: $1"; exit 1 ;;
     esac
 done
 
-if [ -z "$CF_TOKEN" ] || [ -z "$CF_DOMAIN" ]; then
-    echo "用法: bash install-cf-ddns.sh --token <TOKEN> --domain <DOMAIN> [--comment <ID>] [--stack auto|v4|v6|dual]"
+if [ -z "$CF_TOKEN" ] || [ -z "$CF_DOMAINS" ]; then
+    echo "用法: bash install-cf-ddns.sh --token <TOKEN> --domain <DOMAIN> [--domain <DOMAIN>] [--comment <ID>] [--stack auto|v4|v6|dual]"
     echo ""
     echo "参数:"
     echo "  --token     Cloudflare API Token (必需)"
-    echo "  --domain    要解析的域名 (必需)"
+    echo "  --domain    要解析的域名，可重复传入或逗号分隔 (必需)"
     echo "  --comment   DNS 记录标识 (可选, 不传则为普通DDNS模式)"
+    echo "  --ip/--ips  指定要解析的 IP，可重复传入或逗号分隔 (可选)"
     echo "  --interval  检测间隔秒数 (默认 10)"
     echo "  --stack     解析栈 auto|v4|v6|dual (默认 auto)"
     exit 1
@@ -78,6 +95,11 @@ COMMENT_ARG=""
 if [ -n "$CF_COMMENT" ]; then
     COMMENT_ARG="--comment '$CF_COMMENT'"
 fi
+IP_ARG=""
+if [ -n "$CF_IPS" ]; then
+    IP_ARG="--ips '$CF_IPS'"
+fi
+DOMAIN_ARG="--domains '$CF_DOMAINS'"
 
 # 4. 创建 systemd 服务
 echo ">>> 创建 systemd 服务..."
@@ -89,7 +111,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 ${INSTALL_DIR}/cf-ddns.py --token '${CF_TOKEN}' --domain '${CF_DOMAIN}' ${COMMENT_ARG} --stack ${CF_STACK} --interval ${CF_INTERVAL}
+ExecStart=/usr/bin/python3 ${INSTALL_DIR}/cf-ddns.py --token '${CF_TOKEN}' ${DOMAIN_ARG} ${COMMENT_ARG} ${IP_ARG} --stack ${CF_STACK} --interval ${CF_INTERVAL}
 Restart=always
 RestartSec=5
 StandardOutput=journal
@@ -109,8 +131,9 @@ systemctl restart ${SERVICE_NAME}
 echo ""
 echo "===== CF-DDNS 安装完成 ====="
 echo ""
-echo "  域名:   $CF_DOMAIN"
+echo "  域名:   $CF_DOMAINS"
 echo "  标识:   ${CF_COMMENT:-(无, 普通DDNS模式)}"
+echo "  IP:     ${CF_IPS:-(自动检测)}"
 echo "  栈:     ${CF_STACK}"
 echo "  间隔:   ${CF_INTERVAL}s"
 echo ""
